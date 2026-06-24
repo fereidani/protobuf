@@ -2219,23 +2219,27 @@ func (g *Generator) generateMessage(message *Descriptor) {
 		// TODO: This allocation occurs based on the order of the fields
 		// in the proto file, meaning that a change in the field
 		// ordering can change generated Method/Field names.
-		base := CamelCase(*field.Name)
+		base := CamelCase(field.GetName())
 		ns := allocNames(base, "Get"+base)
 		fieldName, fieldGetterName := ns[0], ns[1]
 		typename, wiretype := g.GoType(message, field)
-		jsonName := *field.Name
+		jsonName := field.GetName()
 		tag := fmt.Sprintf("protobuf:%s json:%q", g.goTag(message, field, wiretype), jsonName+",omitempty")
 
 		oneof := field.OneofIndex != nil
 		if oneof && oFields[*field.OneofIndex] == nil {
-			odp := message.OneofDecl[int(*field.OneofIndex)]
+			oneofIdx := int(*field.OneofIndex)
+			if oneofIdx < 0 || oneofIdx >= len(message.OneofDecl) {
+				g.Fail(fmt.Sprintf("field oneof_index %d out of range [0, %d)", oneofIdx, len(message.OneofDecl)))
+			}
+			odp := message.OneofDecl[oneofIdx]
 			base := CamelCase(odp.GetName())
 			names := allocNames(base, "Get"+base)
 			fname, gname := names[0], names[1]
 
 			// This is the first field of a oneof we haven't seen before.
 			// Generate the union field.
-			oneofFullPath := fmt.Sprintf("%s,%d,%d", message.path, messageOneofPath, *field.OneofIndex)
+			oneofFullPath := fmt.Sprintf("%s,%d,%d", message.path, messageOneofPath, oneofIdx)
 			c, ok := g.makeComments(oneofFullPath)
 			if ok {
 				c += "\n//\n"
